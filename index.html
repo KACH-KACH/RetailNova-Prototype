@@ -1,0 +1,1430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RetailNova — Size & Fit Recommendation Assistant</title>
+<style>
+/* ===== RESET & BASE ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --rn-black: #111111;
+  --rn-dark: #1a1a1a;
+  --rn-charcoal: #2c2c2c;
+  --rn-gray-700: #444444;
+  --rn-gray-500: #777777;
+  --rn-gray-400: #999999;
+  --rn-gray-300: #bbbbbb;
+  --rn-gray-200: #d9d9d9;
+  --rn-gray-100: #eeeeee;
+  --rn-gray-50: #f7f7f7;
+  --rn-white: #ffffff;
+  --rn-accent: #8b6f4e;
+  --rn-accent-light: #a68b6b;
+  --rn-accent-bg: #f5f0ea;
+  --rn-green: #2d7a4f;
+  --rn-green-bg: #eaf5ee;
+  --rn-orange: #c47a20;
+  --rn-orange-bg: #fef5e7;
+  --rn-red: #c0392b;
+  --rn-blue: #2c6fbb;
+  --rn-radius: 8px;
+  --rn-radius-lg: 12px;
+  --rn-shadow: 0 2px 12px rgba(0,0,0,0.08);
+  --rn-shadow-lg: 0 8px 32px rgba(0,0,0,0.12);
+  --rn-font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --rn-transition: 0.2s ease;
+}
+html { font-size: 16px; scroll-behavior: smooth; }
+body { font-family: var(--rn-font); color: var(--rn-dark); background: var(--rn-white); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+button { font-family: inherit; cursor: pointer; border: none; background: none; }
+img { max-width: 100%; display: block; }
+input, select { font-family: inherit; font-size: 1rem; }
+
+/* ===== UTILITY ===== */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+
+/* ===== TOP BAR ===== */
+.top-bar {
+  background: var(--rn-black);
+  color: var(--rn-white);
+  text-align: center;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  padding: 8px 16px;
+  text-transform: uppercase;
+}
+
+/* ===== HEADER ===== */
+.header {
+  border-bottom: 1px solid var(--rn-gray-200);
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  position: sticky;
+  top: 0;
+  background: var(--rn-white);
+  z-index: 100;
+}
+.logo {
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.logo span { color: var(--rn-accent); }
+.header-nav { display: flex; gap: 28px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--rn-gray-700); }
+.header-nav a:hover { color: var(--rn-black); }
+.header-icons { display: flex; gap: 20px; align-items: center; }
+.header-icons svg { width: 20px; height: 20px; stroke: var(--rn-dark); fill: none; stroke-width: 1.5; }
+.cart-badge { position: relative; }
+.cart-badge::after { content: '2'; position: absolute; top: -6px; right: -8px; background: var(--rn-accent); color: white; font-size: 0.6rem; width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+
+/* ===== BREADCRUMB ===== */
+.breadcrumb { padding: 16px 24px; font-size: 0.8rem; color: var(--rn-gray-500); max-width: 1280px; margin: 0 auto; }
+.breadcrumb a:hover { color: var(--rn-dark); }
+.breadcrumb span { margin: 0 6px; }
+
+/* ===== PRODUCT LAYOUT ===== */
+.product-page { max-width: 1280px; margin: 0 auto; padding: 0 40px 80px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 56px; }
+@media (max-width: 1024px) { .product-page { padding: 0 24px 60px; gap: 32px; } }
+@media (max-width: 860px) { .product-page { grid-template-columns: 1fr; gap: 24px; padding: 0 16px 60px; } }
+
+/* Gallery */
+.gallery { display: grid; grid-template-columns: 80px 1fr; gap: 12px; position: sticky; top: 80px; align-self: start; }
+@media (max-width: 860px) { .gallery { position: static; grid-template-columns: 1fr; } }
+.gallery-thumbs { display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 860px) { .gallery-thumbs { flex-direction: row; order: 2; } }
+@media (max-width: 480px) { .gallery-thumb { width: 64px; height: 80px; } }
+.gallery-thumb {
+  width: 80px; height: 100px; border-radius: 6px; overflow: hidden; border: 2px solid transparent;
+  cursor: pointer; transition: border-color var(--rn-transition);
+}
+.gallery-thumb.active, .gallery-thumb:hover { border-color: var(--rn-dark); }
+.gallery-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.gallery-main {
+  aspect-ratio: 3/4; border-radius: var(--rn-radius-lg); overflow: hidden; background: var(--rn-gray-50);
+  display: flex; align-items: center; justify-content: center; position: relative;
+}
+.gallery-main img { width: 100%; height: 100%; object-fit: cover; }
+.gallery-badge {
+  position: absolute; top: 16px; left: 16px; background: var(--rn-accent); color: white;
+  font-size: 0.7rem; font-weight: 600; padding: 4px 12px; border-radius: 4px;
+  text-transform: uppercase; letter-spacing: 0.05em;
+}
+
+/* Product Info */
+.product-info { padding-top: 8px; }
+.product-brand { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--rn-gray-500); margin-bottom: 8px; }
+.product-title { font-size: 1.75rem; font-weight: 600; line-height: 1.25; margin-bottom: 12px; }
+.product-price { font-size: 1.4rem; font-weight: 600; margin-bottom: 4px; }
+.product-price .old { text-decoration: line-through; color: var(--rn-gray-400); font-size: 1rem; margin-left: 8px; font-weight: 400; }
+.product-rating { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; font-size: 0.85rem; color: var(--rn-gray-500); }
+.stars { color: var(--rn-accent); letter-spacing: 2px; }
+.product-color { margin-bottom: 20px; }
+.product-color label { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; display: block; margin-bottom: 8px; }
+.color-swatches { display: flex; gap: 8px; }
+.color-swatch {
+  width: 32px; height: 32px; border-radius: 50%; border: 2px solid transparent; cursor: pointer;
+  transition: border-color var(--rn-transition); position: relative;
+}
+.color-swatch.active { border-color: var(--rn-dark); }
+.color-swatch::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; }
+.swatch-cream::after { background: #f0ebe0; }
+.swatch-black::after { background: #222; }
+.swatch-olive::after { background: #5c6b4f; }
+.swatch-navy::after { background: #1e3a5f; }
+.swatch-camel::after { background: #c4a47a; }
+.swatch-ivory::after { background: #f5f0e8; border: 1px solid #ddd; }
+
+/* Size Selector */
+.size-section { margin-bottom: 20px; }
+.size-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.size-header label { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.size-guide-link { font-size: 0.8rem; color: var(--rn-accent); cursor: pointer; }
+.size-guide-link:hover { text-decoration: underline; }
+.size-options { display: flex; gap: 8px; flex-wrap: wrap; }
+.size-btn {
+  min-width: 52px; height: 44px; border: 1.5px solid var(--rn-gray-200); border-radius: 6px;
+  font-size: 0.85rem; font-weight: 500; display: flex; align-items: center; justify-content: center;
+  transition: all var(--rn-transition); padding: 0 12px; position: relative;
+}
+.size-btn:hover { border-color: var(--rn-dark); }
+.size-btn.active { border-color: var(--rn-dark); background: var(--rn-dark); color: var(--rn-white); }
+.size-btn.recommended {
+  border-color: var(--rn-green);
+  box-shadow: 0 0 0 1px var(--rn-green);
+}
+.size-btn.recommended::after {
+  content: 'Recommended'; position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+  font-size: 0.55rem; background: var(--rn-green); color: white; padding: 1px 6px;
+  border-radius: 3px; white-space: nowrap; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em;
+}
+
+/* Find My Size CTA */
+.find-size-cta {
+  display: flex; align-items: center; gap: 10px; padding: 14px 18px;
+  background: var(--rn-accent-bg); border-radius: var(--rn-radius); margin-bottom: 20px;
+  cursor: pointer; transition: background var(--rn-transition); border: 1px solid transparent;
+}
+.find-size-cta:hover { background: #ede5d9; }
+.find-size-cta svg { width: 22px; height: 22px; stroke: var(--rn-accent); fill: none; stroke-width: 1.5; flex-shrink: 0; }
+.find-size-cta-text { flex: 1; }
+.find-size-cta-text strong { font-size: 0.9rem; display: block; color: var(--rn-dark); }
+.find-size-cta-text span { font-size: 0.78rem; color: var(--rn-gray-500); }
+.find-size-cta .arrow { font-size: 1.1rem; color: var(--rn-accent); }
+
+/* Add to Cart */
+.add-to-cart-row { display: flex; gap: 12px; margin-bottom: 16px; }
+.qty-select {
+  width: 72px; height: 50px; border: 1.5px solid var(--rn-gray-200); border-radius: var(--rn-radius);
+  text-align: center; font-size: 0.95rem; background: var(--rn-white);
+}
+.btn-add-cart {
+  flex: 1; height: 50px; background: var(--rn-dark); color: var(--rn-white); border-radius: var(--rn-radius);
+  font-size: 0.95rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  transition: background var(--rn-transition);
+}
+.btn-add-cart:hover { background: var(--rn-charcoal); }
+.btn-wishlist {
+  width: 50px; height: 50px; border: 1.5px solid var(--rn-gray-200); border-radius: var(--rn-radius);
+  display: flex; align-items: center; justify-content: center; transition: border-color var(--rn-transition);
+}
+.btn-wishlist:hover { border-color: var(--rn-dark); }
+.btn-wishlist svg { width: 20px; height: 20px; stroke: var(--rn-dark); fill: none; stroke-width: 1.5; }
+
+/* Trust badges */
+.trust-badges { display: flex; gap: 24px; padding: 16px 0; border-top: 1px solid var(--rn-gray-100); margin-top: 8px; flex-wrap: wrap; }
+.trust-badge { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--rn-gray-500); }
+.trust-badge svg { width: 18px; height: 18px; stroke: var(--rn-gray-400); fill: none; stroke-width: 1.5; }
+
+/* Product details accordion */
+.product-details { margin-top: 24px; border-top: 1px solid var(--rn-gray-100); }
+.detail-toggle {
+  width: 100%; display: flex; justify-content: space-between; align-items: center;
+  padding: 16px 0; font-size: 0.85rem; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.05em; border-bottom: 1px solid var(--rn-gray-100);
+}
+.detail-toggle svg { width: 16px; height: 16px; stroke: var(--rn-dark); fill: none; stroke-width: 2; transition: transform var(--rn-transition); }
+.detail-toggle.open svg { transform: rotate(180deg); }
+.detail-content { padding: 16px 0; font-size: 0.85rem; color: var(--rn-gray-700); line-height: 1.7; display: none; border-bottom: 1px solid var(--rn-gray-100); }
+.detail-content.open { display: block; }
+.detail-content ul { padding-left: 20px; }
+.detail-content li { margin-bottom: 4px; }
+
+/* ===== MODAL OVERLAY ===== */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000;
+  display: none; align-items: center; justify-content: center; padding: 16px;
+  backdrop-filter: blur(2px);
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--rn-white); border-radius: var(--rn-radius-lg); width: 100%; max-width: 520px;
+  max-height: 90vh; overflow-y: auto; box-shadow: var(--rn-shadow-lg); position: relative;
+}
+.modal-close {
+  position: absolute; top: 16px; right: 16px; width: 36px; height: 36px;
+  border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: var(--rn-gray-50); transition: background var(--rn-transition); z-index: 2;
+}
+.modal-close:hover { background: var(--rn-gray-200); }
+.modal-close svg { width: 18px; height: 18px; stroke: var(--rn-dark); fill: none; stroke-width: 2; }
+
+/* Modal Header */
+.modal-header { padding: 28px 28px 20px; border-bottom: 1px solid var(--rn-gray-100); }
+.modal-header h2 { font-size: 1.25rem; font-weight: 600; margin-bottom: 6px; }
+.modal-header p { font-size: 0.82rem; color: var(--rn-gray-500); }
+
+/* Modal Body */
+.modal-body { padding: 24px 28px 28px; }
+
+/* Step navigation */
+.modal-steps { display: flex; gap: 8px; margin-bottom: 24px; }
+.modal-step-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--rn-gray-200);
+  transition: background var(--rn-transition);
+}
+.modal-step-dot.active { background: var(--rn-accent); width: 24px; border-radius: 4px; }
+.modal-step-dot.done { background: var(--rn-green); }
+
+/* Input Method Cards */
+.input-methods { display: flex; flex-direction: column; gap: 12px; }
+.method-card {
+  display: flex; align-items: center; gap: 14px; padding: 16px; border: 1.5px solid var(--rn-gray-200);
+  border-radius: var(--rn-radius); cursor: pointer; transition: all var(--rn-transition);
+}
+.method-card:hover { border-color: var(--rn-accent); background: var(--rn-accent-bg); }
+.method-icon {
+  width: 44px; height: 44px; border-radius: 10px; background: var(--rn-gray-50);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.method-icon svg { width: 22px; height: 22px; stroke: var(--rn-accent); fill: none; stroke-width: 1.5; }
+.method-text strong { font-size: 0.9rem; display: block; margin-bottom: 2px; }
+.method-text span { font-size: 0.78rem; color: var(--rn-gray-500); }
+
+/* Quiz Form */
+.quiz-step { display: none; }
+.quiz-step.active { display: block; }
+.form-group { margin-bottom: 20px; }
+.form-group label { display: block; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; color: var(--rn-gray-700); }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-input {
+  width: 100%; height: 46px; border: 1.5px solid var(--rn-gray-200); border-radius: var(--rn-radius);
+  padding: 0 14px; font-size: 0.9rem; transition: border-color var(--rn-transition); background: var(--rn-white);
+}
+.form-input:focus { outline: none; border-color: var(--rn-accent); }
+.form-select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23777' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px; }
+
+/* Fit preference pills */
+.fit-options { display: flex; gap: 8px; }
+.fit-pill {
+  flex: 1; height: 44px; border: 1.5px solid var(--rn-gray-200); border-radius: var(--rn-radius);
+  display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 500;
+  cursor: pointer; transition: all var(--rn-transition);
+}
+.fit-pill:hover { border-color: var(--rn-dark); }
+.fit-pill.active { border-color: var(--rn-dark); background: var(--rn-dark); color: var(--rn-white); }
+
+/* Brand compare inputs */
+.brand-compare-row { display: flex; gap: 12px; align-items: end; }
+.brand-compare-row .form-group { flex: 1; margin-bottom: 0; }
+
+/* Buttons */
+.btn-primary {
+  width: 100%; height: 48px; background: var(--rn-dark); color: var(--rn-white);
+  border-radius: var(--rn-radius); font-size: 0.9rem; font-weight: 600;
+  letter-spacing: 0.03em; transition: background var(--rn-transition);
+}
+.btn-primary:hover { background: var(--rn-charcoal); }
+.btn-primary:disabled { background: var(--rn-gray-300); cursor: not-allowed; }
+.btn-secondary {
+  width: 100%; height: 44px; background: transparent; color: var(--rn-gray-500);
+  border-radius: var(--rn-radius); font-size: 0.85rem; font-weight: 500;
+  transition: color var(--rn-transition); margin-top: 8px;
+}
+.btn-secondary:hover { color: var(--rn-dark); }
+
+/* ===== RESULT CARD ===== */
+.result-container { text-align: center; }
+.result-icon {
+  width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 16px;
+  display: flex; align-items: center; justify-content: center;
+}
+.result-icon.high { background: var(--rn-green-bg); }
+.result-icon.high svg { stroke: var(--rn-green); }
+.result-icon.low { background: var(--rn-orange-bg); }
+.result-icon.low svg { stroke: var(--rn-orange); }
+.result-icon svg { width: 32px; height: 32px; fill: none; stroke-width: 1.5; }
+.result-size { font-size: 2.5rem; font-weight: 700; margin-bottom: 4px; }
+.result-label { font-size: 0.85rem; color: var(--rn-gray-500); margin-bottom: 16px; }
+
+/* Confidence Meter */
+.confidence-meter { margin: 0 auto 20px; max-width: 280px; }
+.confidence-bar-bg {
+  height: 8px; background: var(--rn-gray-100); border-radius: 4px; overflow: hidden; margin-bottom: 6px;
+}
+.confidence-bar-fill {
+  height: 100%; border-radius: 4px; transition: width 0.8s ease;
+}
+.confidence-bar-fill.high { background: var(--rn-green); }
+.confidence-bar-fill.low { background: var(--rn-orange); }
+.confidence-text { font-size: 0.8rem; color: var(--rn-gray-500); }
+.confidence-text strong { color: var(--rn-dark); }
+
+/* Result explanation */
+.result-explanation {
+  background: var(--rn-gray-50); border-radius: var(--rn-radius); padding: 16px; margin-bottom: 16px;
+  font-size: 0.85rem; color: var(--rn-gray-700); line-height: 1.6; text-align: left;
+}
+.result-explanation .icon-text { display: flex; align-items: start; gap: 10px; }
+.result-explanation svg { width: 18px; height: 18px; flex-shrink: 0; margin-top: 2px; }
+
+/* Fit note */
+.fit-note {
+  display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-radius: var(--rn-radius);
+  font-size: 0.82rem; margin-bottom: 20px; text-align: left;
+}
+.fit-note.warn { background: var(--rn-orange-bg); color: #8a5a15; }
+.fit-note.info { background: var(--rn-green-bg); color: #1e6038; }
+.fit-note svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+/* Result actions */
+.result-actions { display: flex; gap: 8px; }
+.result-actions .btn-primary { flex: 1; }
+.result-actions .btn-outline {
+  flex: 1; height: 48px; border: 1.5px solid var(--rn-gray-200); border-radius: var(--rn-radius);
+  font-size: 0.85rem; font-weight: 500; transition: border-color var(--rn-transition);
+}
+.result-actions .btn-outline:hover { border-color: var(--rn-dark); }
+
+/* Disclaimer */
+.result-disclaimer {
+  margin-top: 16px; font-size: 0.72rem; color: var(--rn-gray-400); line-height: 1.5; padding-top: 16px;
+  border-top: 1px solid var(--rn-gray-100);
+}
+
+/* How it works section in modal */
+.how-it-works { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--rn-gray-100); }
+.how-it-works h3 { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--rn-gray-500); margin-bottom: 12px; }
+.how-steps { display: flex; gap: 16px; }
+.how-step { flex: 1; text-align: center; }
+.how-step-num {
+  width: 28px; height: 28px; border-radius: 50%; background: var(--rn-accent-bg); color: var(--rn-accent);
+  font-size: 0.75rem; font-weight: 700; display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 8px;
+}
+.how-step span { font-size: 0.75rem; color: var(--rn-gray-500); line-height: 1.4; }
+
+/* ===== PAST ORDERS PANEL ===== */
+.past-orders-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+.past-order-card {
+  display: flex; align-items: center; gap: 14px; padding: 14px; border: 1.5px solid var(--rn-gray-200);
+  border-radius: var(--rn-radius); cursor: pointer; transition: all var(--rn-transition);
+}
+.past-order-card:hover { border-color: var(--rn-accent); background: var(--rn-accent-bg); }
+.past-order-card.selected { border-color: var(--rn-dark); background: var(--rn-gray-50); }
+.past-order-img {
+  width: 52px; height: 64px; border-radius: 6px; background: var(--rn-gray-100);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  font-size: 0.6rem; color: var(--rn-gray-400); text-align: center;
+}
+.past-order-info { flex: 1; }
+.past-order-info strong { font-size: 0.85rem; display: block; }
+.past-order-info span { font-size: 0.78rem; color: var(--rn-gray-500); }
+.past-order-size { font-size: 0.9rem; font-weight: 600; background: var(--rn-gray-50); padding: 4px 10px; border-radius: 4px; }
+.past-order-kept { font-size: 0.7rem; color: var(--rn-green); font-weight: 600; }
+.past-order-returned { font-size: 0.7rem; color: var(--rn-red); font-weight: 600; }
+
+/* ===== ADMIN PANEL ===== */
+/* Device toggle */
+.device-toggle {
+  position: fixed; bottom: 20px; left: 20px; background: var(--rn-charcoal); color: white;
+  padding: 10px 18px; border-radius: 24px; font-size: 0.8rem; font-weight: 600;
+  box-shadow: var(--rn-shadow-lg); z-index: 200; display: flex; align-items: center; gap: 8px;
+  transition: background var(--rn-transition);
+}
+.device-toggle:hover { background: var(--rn-black); }
+.device-toggle svg { width: 16px; height: 16px; stroke: white; fill: none; stroke-width: 1.5; }
+
+/* Phone simulation frame */
+body.phone-mode { background: #e5e5e5; overflow: hidden; }
+body.phone-mode .phone-frame {
+  display: block;
+}
+.phone-frame {
+  display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 390px; height: 844px; border-radius: 44px; overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3), 0 0 0 2px #1a1a1a, 0 0 0 6px #333, 0 0 0 8px #1a1a1a;
+  z-index: 400; background: white;
+}
+.phone-frame iframe { width: 100%; height: 100%; border: none; }
+.phone-frame-notch {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  width: 160px; height: 34px; background: #1a1a1a; border-radius: 0 0 20px 20px; z-index: 1;
+}
+body.phone-mode .top-bar,
+body.phone-mode .header,
+body.phone-mode .breadcrumb,
+body.phone-mode .product-page,
+body.phone-mode .site-footer,
+body.phone-mode .cart-notification,
+body.phone-mode .modal-overlay,
+body.phone-mode .admin-panel { display: none !important; }
+body.phone-mode .admin-toggle { display: none; }
+body.phone-mode .device-toggle { z-index: 500; }
+
+.admin-toggle {
+  position: fixed; bottom: 20px; right: 20px; background: var(--rn-charcoal); color: white;
+  padding: 10px 18px; border-radius: 24px; font-size: 0.8rem; font-weight: 600;
+  box-shadow: var(--rn-shadow-lg); z-index: 200; display: flex; align-items: center; gap: 8px;
+  transition: background var(--rn-transition);
+}
+.admin-toggle:hover { background: var(--rn-black); }
+.admin-toggle svg { width: 16px; height: 16px; stroke: white; fill: none; stroke-width: 1.5; }
+.admin-panel {
+  position: fixed; bottom: 0; left: 0; right: 0; background: var(--rn-dark); color: var(--rn-gray-200);
+  z-index: 300; transform: translateY(100%); transition: transform 0.3s ease;
+  max-height: 60vh; overflow-y: auto; border-top-left-radius: var(--rn-radius-lg); border-top-right-radius: var(--rn-radius-lg);
+}
+.admin-panel.open { transform: translateY(0); }
+.admin-panel-header {
+  display: flex; justify-content: space-between; align-items: center; padding: 20px 28px;
+  border-bottom: 1px solid var(--rn-charcoal); position: sticky; top: 0; background: var(--rn-dark); z-index: 1;
+}
+.admin-panel-header h3 { font-size: 1rem; color: white; }
+.admin-close { color: var(--rn-gray-400); font-size: 0.85rem; }
+.admin-close:hover { color: white; }
+.admin-content { padding: 24px 28px; }
+.admin-section { margin-bottom: 28px; }
+.admin-section h4 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--rn-accent-light); margin-bottom: 12px; }
+.admin-section p { font-size: 0.82rem; line-height: 1.7; color: var(--rn-gray-300); }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-top: 8px; }
+.admin-table th { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--rn-charcoal); color: var(--rn-gray-400); font-weight: 500; }
+.admin-table td { padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+.admin-code { background: var(--rn-charcoal); padding: 16px; border-radius: var(--rn-radius); font-family: 'Consolas', 'Monaco', monospace; font-size: 0.78rem; line-height: 1.6; color: #c9d1d9; white-space: pre-wrap; overflow-x: auto; margin-top: 8px; }
+.admin-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 600; margin-left: 4px; }
+.admin-tag.green { background: rgba(45,122,79,0.2); color: #5cdb8a; }
+.admin-tag.orange { background: rgba(196,122,32,0.2); color: #f0b84d; }
+
+/* ===== CART NOTIFICATION ===== */
+.cart-notification {
+  position: fixed; top: 80px; right: 20px; background: var(--rn-green); color: white;
+  padding: 14px 20px; border-radius: var(--rn-radius); box-shadow: var(--rn-shadow-lg);
+  font-size: 0.85rem; font-weight: 500; z-index: 500; transform: translateX(120%);
+  transition: transform 0.3s ease; display: flex; align-items: center; gap: 8px;
+}
+.cart-notification.show { transform: translateX(0); }
+.cart-notification svg { width: 18px; height: 18px; stroke: white; fill: none; stroke-width: 2; }
+
+/* ===== FOOTER ===== */
+.site-footer {
+  background: var(--rn-gray-50); border-top: 1px solid var(--rn-gray-200);
+  padding: 48px 24px 24px; margin-top: 0;
+}
+.footer-inner { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; }
+@media (max-width: 700px) { .footer-inner { grid-template-columns: 1fr 1fr; } }
+
+/* ===== MOBILE REFINEMENTS ===== */
+@media (max-width: 480px) {
+  .header { padding: 0 16px; height: 56px; }
+  .header-nav { display: none; }
+  .logo { font-size: 1.15rem; }
+  .breadcrumb { padding: 12px 16px; font-size: 0.75rem; }
+  .product-title { font-size: 1.4rem; }
+  .product-price { font-size: 1.2rem; }
+  .size-options { gap: 6px; }
+  .size-btn { min-width: 46px; height: 40px; font-size: 0.8rem; }
+  .find-size-cta { padding: 12px 14px; }
+  .btn-add-cart { height: 46px; font-size: 0.85rem; }
+  .trust-badges { gap: 16px; }
+  .modal { max-width: 100%; margin: 0; border-radius: var(--rn-radius-lg) var(--rn-radius-lg) 0 0; max-height: 95vh; align-self: flex-end; }
+  .modal-header { padding: 20px 20px 16px; }
+  .modal-body { padding: 16px 20px 24px; }
+  .admin-toggle { bottom: 12px; right: 12px; padding: 8px 14px; font-size: 0.75rem; }
+}
+
+/* ===== TABLET ===== */
+@media (min-width: 481px) and (max-width: 860px) {
+  .product-page { max-width: 680px; }
+  .gallery-main { aspect-ratio: 4/5; }
+}
+
+/* ===== LARGE DESKTOP ===== */
+@media (min-width: 1440px) {
+  .product-page { max-width: 1400px; gap: 64px; padding: 0 48px 80px; }
+  .gallery-main { aspect-ratio: 3/4; }
+}
+.footer-col h4 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 16px; color: var(--rn-dark); }
+.footer-col a { display: block; font-size: 0.82rem; color: var(--rn-gray-500); margin-bottom: 8px; }
+.footer-col a:hover { color: var(--rn-dark); }
+.footer-bottom { max-width: 1280px; margin: 32px auto 0; padding-top: 20px; border-top: 1px solid var(--rn-gray-200); text-align: center; font-size: 0.75rem; color: var(--rn-gray-400); }
+
+/* ===== PLACEHOLDER IMAGES ===== */
+.placeholder-img {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #d6e8ef 0%, #b8d4e0 50%, #a8c8d4 100%);
+  color: var(--rn-gray-500); font-size: 0.85rem; text-align: center; padding: 16px;
+}
+.placeholder-img.dark { background: linear-gradient(135deg, #3a3a3a 0%, #2a2a2a 50%, #1a1a1a 100%); color: var(--rn-gray-400); }
+.placeholder-img.navy { background: linear-gradient(135deg, #2a3f5f 0%, #1e3050 50%, #162540 100%); color: var(--rn-gray-300); }
+
+/* Animations */
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+.fade-in { animation: fadeIn 0.3s ease forwards; }
+@keyframes scaleIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+.scale-in { animation: scaleIn 0.3s ease forwards; }
+@keyframes fillBar { from { width: 0; } }
+.animate-bar { animation: fillBar 0.8s ease forwards; }
+
+/* Loading spinner */
+.spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid var(--rn-gray-200); border-top-color: var(--rn-accent); border-radius: 50%; animation: spin 0.6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-state { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 40px 0; }
+.loading-state span { font-size: 0.85rem; color: var(--rn-gray-500); }
+</style>
+</head>
+<body>
+
+<!-- Top Promo Bar -->
+<div class="top-bar">Free shipping on orders over &euro;75 &nbsp;|&nbsp; Easy 30-day returns</div>
+
+<!-- Header -->
+<header class="header">
+  <div class="logo">Retail<span>Nova</span></div>
+  <nav class="header-nav" aria-label="Main navigation">
+    <a href="#">Women</a><a href="#">Men</a><a href="#">Home</a><a href="#">Sale</a>
+  </nav>
+  <div class="header-icons">
+    <button aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
+    <button aria-label="Account"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></button>
+    <button class="cart-badge" aria-label="Cart (2 items)"><svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></button>
+  </div>
+</header>
+
+<!-- Breadcrumb -->
+<div class="breadcrumb">
+  <a href="#">Home</a><span>/</span><a href="#">Women</a><span>/</span><a href="#">Hoodies</a><span>/</span><strong>Quarter Zip Kamali</strong>
+</div>
+
+<!-- Product Page -->
+<main class="product-page">
+
+  <!-- Gallery -->
+  <div class="gallery">
+    <div class="gallery-thumbs" role="list" aria-label="Product images">
+      <div class="gallery-thumb active" data-color="camel" data-idx="0" role="listitem" tabindex="0"><img src="quarter-zip-model.png" alt="Quarter Zip Kamali model view"></div>
+      <div class="gallery-thumb" data-color="camel" data-idx="1" role="listitem" tabindex="0"><img src="quarter-zip-flat.png" alt="Quarter Zip Kamali front and back"></div>
+      <div class="gallery-thumb" data-color="camel" data-idx="2" role="listitem" tabindex="0"><img src="quarter-zip-model.png" alt="Quarter Zip Kamali on model"></div>
+      <div class="gallery-thumb" data-color="camel" data-idx="3" role="listitem" tabindex="0"><img src="quarter-zip-flat.png" alt="Quarter Zip Kamali flat lay"></div>
+    </div>
+    <div class="gallery-main">
+      <img src="quarter-zip-model.png" alt="Quarter Zip Kamali - Model" id="mainImage">
+      <div class="gallery-badge">New Season</div>
+    </div>
+  </div>
+
+  <!-- Product Info -->
+  <div class="product-info">
+    <div class="product-brand">RetailNova Essentials</div>
+    <h1 class="product-title">Quarter Zip Kamali</h1>
+    <div class="product-price">&euro;49.00</div>
+    <div class="product-rating">
+      <span class="stars" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+      <span>4.5 (67 reviews)</span>
+    </div>
+
+    <!-- Color -->
+    <div class="product-color">
+      <label>Colour: <span id="colorName">Cream</span></label>
+      <div class="color-swatches" role="radiogroup" aria-label="Select colour">
+        <div class="color-swatch swatch-cream active" role="radio" aria-checked="true" aria-label="Cream" tabindex="0" data-color="Cream"></div>
+        <div class="color-swatch swatch-black" role="radio" aria-checked="false" aria-label="Black" tabindex="0" data-color="Black"></div>
+        <div class="color-swatch swatch-navy" role="radio" aria-checked="false" aria-label="Navy" tabindex="0" data-color="Navy"></div>
+        <div class="color-swatch swatch-olive" role="radio" aria-checked="false" aria-label="Olive" tabindex="0" data-color="Olive"></div>
+      </div>
+    </div>
+
+    <!-- Size -->
+    <div class="size-section">
+      <div class="size-header">
+        <label>Select Size</label>
+        <span class="size-guide-link" tabindex="0" role="button">Size Guide</span>
+      </div>
+      <div class="size-options" id="sizeOptions" role="radiogroup" aria-label="Select size">
+        <button class="size-btn" role="radio" aria-checked="false" data-size="XS">XS</button>
+        <button class="size-btn" role="radio" aria-checked="false" data-size="S">S</button>
+        <button class="size-btn" role="radio" aria-checked="false" data-size="M">M</button>
+        <button class="size-btn" role="radio" aria-checked="false" data-size="L">L</button>
+        <button class="size-btn" role="radio" aria-checked="false" data-size="XL">XL</button>
+      </div>
+    </div>
+
+    <!-- Find My Size CTA -->
+    <div class="find-size-cta" id="findSizeCta" role="button" tabindex="0" aria-label="Open Size and Fit Assistant">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      <div class="find-size-cta-text">
+        <strong>Not sure of your size? Try our Size &amp; Fit Assistant</strong>
+        <span>Get a personalised recommendation in 30 seconds</span>
+      </div>
+      <span class="arrow" aria-hidden="true">&#8250;</span>
+    </div>
+
+    <!-- Add to Cart -->
+    <div class="add-to-cart-row">
+      <select class="qty-select form-input form-select" aria-label="Quantity">
+        <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+      </select>
+      <button class="btn-add-cart" id="addToCartBtn">Add to Bag</button>
+      <button class="btn-wishlist" aria-label="Add to wishlist"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>
+    </div>
+
+    <!-- Trust -->
+    <div class="trust-badges">
+      <div class="trust-badge"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Secure checkout</div>
+      <div class="trust-badge"><svg viewBox="0 0 24 24"><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H21a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1"/><polyline points="8 12 11 15 16 10"/></svg> Free 30-day returns</div>
+      <div class="trust-badge"><svg viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 5.5 20 13.5 16 11"/></svg> AI-powered sizing</div>
+    </div>
+
+    <!-- Details -->
+    <div class="product-details">
+      <button class="detail-toggle" data-target="desc" aria-expanded="false">Description <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+      <div class="detail-content" id="desc">
+        <p>A cosy cropped hoodie in a standout light blue. Features a relaxed, oversized silhouette with a structured hood, ribbed cuffs, and a kangaroo pocket. Made from a heavyweight cotton-blend fleece for warmth without bulk. Perfect for layering or wearing on its own.</p>
+        <ul style="margin-top:12px;">
+          <li>80% Cotton, 20% Polyester</li>
+          <li>Heavyweight fleece (380 gsm)</li>
+          <li>Cropped, oversized fit</li>
+          <li>Kangaroo pocket</li>
+          <li>Machine wash cold, tumble dry low</li>
+        </ul>
+      </div>
+      <button class="detail-toggle" data-target="shipping" aria-expanded="false">Shipping & Returns <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+      <div class="detail-content" id="shipping">
+        <p>Free standard shipping on orders over &euro;75. Express delivery available for &euro;9.95. Free returns within 30 days of delivery. Items must be unworn with tags attached.</p>
+      </div>
+      <button class="detail-toggle" data-target="sustainability" aria-expanded="false">Sustainability <svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+      <div class="detail-content" id="sustainability">
+        <p>This hoodie is made with organic cotton sourced from certified farms. The factory is SA8000 certified, ensuring fair labour practices. Packaging is 100% recyclable. Dyed using low-impact, water-saving methods.</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Footer -->
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-col">
+      <h4>Shop</h4>
+      <a href="#">New Arrivals</a><a href="#">Women</a><a href="#">Men</a><a href="#">Home &amp; Living</a><a href="#">Sale</a>
+    </div>
+    <div class="footer-col">
+      <h4>Help</h4>
+      <a href="#">Customer Service</a><a href="#">Size Guide</a><a href="#">Shipping Info</a><a href="#">Returns &amp; Exchanges</a><a href="#">FAQs</a>
+    </div>
+    <div class="footer-col">
+      <h4>Company</h4>
+      <a href="#">About RetailNova</a><a href="#">Careers</a><a href="#">Sustainability</a><a href="#">Press</a>
+    </div>
+    <div class="footer-col">
+      <h4>Connect</h4>
+      <a href="#">Instagram</a><a href="#">Pinterest</a><a href="#">Newsletter</a><a href="#">Store Locator</a>
+    </div>
+  </div>
+  <div class="footer-bottom">&copy; 2026 RetailNova. All rights reserved. &nbsp;|&nbsp; Privacy Policy &nbsp;|&nbsp; Terms of Service</div>
+</footer>
+
+<!-- Cart Notification Toast -->
+<div class="cart-notification" id="cartNotification">
+  <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+  <span>Added to bag</span>
+</div>
+
+<!-- ===== SIZE & FIT ASSISTANT MODAL ===== -->
+<div class="modal-overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-label="Size and Fit Assistant">
+  <div class="modal">
+    <button class="modal-close" id="modalClose" aria-label="Close"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+
+    <div class="modal-header">
+      <h2>Size &amp; Fit Assistant</h2>
+      <p>Find your perfect fit for the Quarter Zip Kamali</p>
+    </div>
+
+    <div class="modal-body">
+      <!-- Step Dots -->
+      <div class="modal-steps" id="stepDots" aria-hidden="true">
+        <div class="modal-step-dot active"></div>
+        <div class="modal-step-dot"></div>
+        <div class="modal-step-dot"></div>
+      </div>
+
+      <!-- STEP 1: Choose method -->
+      <div class="quiz-step active" id="step1">
+        <div class="input-methods">
+          <div class="method-card" data-method="past-orders" tabindex="0" role="button">
+            <div class="method-icon"><svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></div>
+            <div class="method-text"><strong>Use my past orders</strong><span>We analyse what you bought and kept</span></div>
+          </div>
+          <div class="method-card" data-method="quiz" tabindex="0" role="button">
+            <div class="method-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+            <div class="method-text"><strong>Quick fit quiz</strong><span>Answer 4 questions in 30 seconds</span></div>
+          </div>
+          <div class="method-card" data-method="compare" tabindex="0" role="button">
+            <div class="method-icon"><svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></div>
+            <div class="method-text"><strong>Compare with another brand</strong><span>Tell us your size at Zara, H&amp;M, or Mango</span></div>
+          </div>
+        </div>
+
+        <!-- How it works -->
+        <div class="how-it-works">
+          <h3>How it works</h3>
+          <div class="how-steps">
+            <div class="how-step"><div class="how-step-num">1</div><span>Share your fit info</span></div>
+            <div class="how-step"><div class="how-step-num">2</div><span>Our AI analyses patterns</span></div>
+            <div class="how-step"><div class="how-step-num">3</div><span>Get your best size</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 2A: Past Orders -->
+      <div class="quiz-step" id="stepPastOrders">
+        <h3 style="font-size:0.95rem; margin-bottom:4px;">Your recent orders</h3>
+        <p style="font-size:0.8rem; color:var(--rn-gray-500); margin-bottom:16px;">Select orders to help us calibrate your size</p>
+        <div class="past-orders-list">
+          <div class="past-order-card selected" data-order="1">
+            <div class="past-order-img"><div class="placeholder-img" style="font-size:0.5rem;padding:4px;">Shirt</div></div>
+            <div class="past-order-info">
+              <strong>Cotton Relaxed Shirt</strong>
+              <span>Ordered 3 weeks ago</span><br>
+              <span class="past-order-kept">&#10003; Kept</span>
+            </div>
+            <div class="past-order-size">M</div>
+          </div>
+          <div class="past-order-card" data-order="2">
+            <div class="past-order-img"><div class="placeholder-img" style="font-size:0.5rem;padding:4px;">Coat</div></div>
+            <div class="past-order-info">
+              <strong>Oversized Trench Coat</strong>
+              <span>Ordered 2 months ago</span><br>
+              <span class="past-order-kept">&#10003; Kept</span>
+            </div>
+            <div class="past-order-size">S</div>
+          </div>
+          <div class="past-order-card" data-order="3">
+            <div class="past-order-img"><div class="placeholder-img" style="font-size:0.5rem;padding:4px;">Blazer</div></div>
+            <div class="past-order-info">
+              <strong>Linen Summer Blazer</strong>
+              <span>Ordered 4 months ago</span><br>
+              <span class="past-order-returned">&#10007; Returned (too small)</span>
+            </div>
+            <div class="past-order-size">S</div>
+          </div>
+        </div>
+        <button class="btn-primary" id="pastOrdersSubmit">Get my recommendation</button>
+        <button class="btn-secondary" id="pastOrdersBack">&#8592; Back</button>
+      </div>
+
+      <!-- STEP 2B: Quick Fit Quiz -->
+      <div class="quiz-step" id="stepQuiz">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="quizHeight">Height</label>
+            <select id="quizHeight" class="form-input form-select">
+              <option value="">Select</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="quizWeight">Weight</label>
+            <select id="quizWeight" class="form-input form-select">
+              <option value="">Select</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Preferred fit</label>
+          <div class="fit-options" role="radiogroup" aria-label="Fit preference">
+            <div class="fit-pill" role="radio" aria-checked="false" tabindex="0" data-fit="slim">Slim</div>
+            <div class="fit-pill active" role="radio" aria-checked="true" tabindex="0" data-fit="regular">Regular</div>
+            <div class="fit-pill" role="radio" aria-checked="false" tabindex="0" data-fit="loose">Loose</div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="quizUsualSize">What size do you usually wear?</label>
+          <select id="quizUsualSize" class="form-input form-select">
+            <option value="">Select</option>
+            <option value="XS">XS (EU 34)</option>
+            <option value="S" selected>S (EU 36)</option>
+            <option value="M">M (EU 38)</option>
+            <option value="L">L (EU 40)</option>
+            <option value="XL">XL (EU 42)</option>
+          </select>
+        </div>
+
+        <button class="btn-primary" id="quizSubmit">Get my recommendation</button>
+        <button class="btn-secondary" id="quizBack">&#8592; Back</button>
+      </div>
+
+      <!-- STEP 2C: Brand Compare -->
+      <div class="quiz-step" id="stepCompare">
+        <p style="font-size:0.85rem; color:var(--rn-gray-700); margin-bottom:16px;">Tell us your size at another brand and we'll translate it</p>
+        <div class="form-group">
+          <label for="compareBrand">Brand</label>
+          <select id="compareBrand" class="form-input form-select">
+            <option value="">Select a brand</option>
+            <option value="zara" selected>Zara</option>
+            <option value="hm">H&amp;M</option>
+            <option value="mango">Mango</option>
+            <option value="cos">COS</option>
+            <option value="massimo">Massimo Dutti</option>
+            <option value="uniqlo">Uniqlo</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="compareSize">Your size at that brand</label>
+          <select id="compareSize" class="form-input form-select">
+            <option value="">Select</option>
+            <option value="XS">XS</option>
+            <option value="S" selected>S</option>
+            <option value="M">M</option>
+            <option value="L">L</option>
+            <option value="XL">XL</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="compareFit">How did that size fit?</label>
+          <select id="compareFit" class="form-input form-select">
+            <option value="tight">A bit tight</option>
+            <option value="perfect" selected>Perfect</option>
+            <option value="loose">A bit loose</option>
+          </select>
+        </div>
+        <button class="btn-primary" id="compareSubmit">Get my recommendation</button>
+        <button class="btn-secondary" id="compareBack">&#8592; Back</button>
+      </div>
+
+      <!-- STEP 3: Loading -->
+      <div class="quiz-step" id="stepLoading">
+        <div class="loading-state">
+          <div class="spinner"></div>
+          <span>Analysing your fit profile...</span>
+        </div>
+      </div>
+
+      <!-- STEP 4: Result -->
+      <div class="quiz-step" id="stepResult"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Device Toggle -->
+<button class="device-toggle" id="deviceToggle" aria-label="Switch device view">
+  <svg id="deviceIcon" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+  <span id="deviceLabel">Phone View</span>
+</button>
+
+<!-- Phone Frame -->
+<div class="phone-frame" id="phoneFrame">
+  <div class="phone-frame-notch"></div>
+  <iframe id="phoneIframe" title="Mobile preview"></iframe>
+</div>
+
+<!-- Admin Demo Toggle -->
+<button class="admin-toggle" id="adminToggle" aria-label="Open demo panel">
+  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+  Demo Panel
+</button>
+
+<!-- Admin Panel -->
+<div class="admin-panel" id="adminPanel">
+  <div class="admin-panel-header">
+    <h3>Demo / Admin Panel &mdash; Size &amp; Fit Recommendation Engine</h3>
+    <button class="admin-close" id="adminClose">Close &times;</button>
+  </div>
+  <div class="admin-content">
+    <div class="admin-section">
+      <h4>Business Purpose</h4>
+      <p>RetailNova's online returns rate is <strong>34%</strong> vs. an industry benchmark of 18%. Size and fit mismatch accounts for <strong>61%</strong> of all returns, costing approximately <strong>&euro;29M per year</strong> in processing costs alone. This AI-powered Size &amp; Fit Recommendation assistant is designed to reduce returns by helping customers find their correct size before purchase, increasing confidence and reducing the &euro;29M annual return burden.</p>
+    </div>
+    <div class="admin-section">
+      <h4>Example Input Data</h4>
+      <table class="admin-table">
+        <thead><tr><th>Customer Profile</th><th>Height</th><th>Weight</th><th>Fit Pref</th><th>Usual Size</th><th>Recommended</th><th>Confidence</th></tr></thead>
+        <tbody>
+          <tr><td>Profile A</td><td>165 cm</td><td>60 kg</td><td>Regular</td><td>S</td><td>M <span class="admin-tag green">HIGH</span></td><td>88%</td></tr>
+          <tr><td>Profile B</td><td>170 cm</td><td>75 kg</td><td>Slim</td><td>M</td><td>M <span class="admin-tag green">HIGH</span></td><td>92%</td></tr>
+          <tr><td>Profile C</td><td>175 cm</td><td>55 kg</td><td>Loose</td><td>XS</td><td>S <span class="admin-tag orange">LOW</span></td><td>64%</td></tr>
+          <tr><td>Profile D (Brand Compare: Zara S, tight)</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>Zara S</td><td>M <span class="admin-tag green">HIGH</span></td><td>85%</td></tr>
+          <tr><td>Profile E (Past Orders)</td><td>&mdash;</td><td>&mdash;</td><td>&mdash;</td><td>Mixed S/M</td><td>M <span class="admin-tag green">HIGH</span></td><td>91%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="admin-section">
+      <h4>Simulated Recommendation Logic</h4>
+      <div class="admin-code">// Simplified decision tree (front-end simulation)
+function recommend(height, weight, fit, usualSize) {
+  const bmi = weight / ((height/100) ** 2);
+  let base = usualSize;
+
+  // Product-specific adjustment: this hoodie runs slightly small
+  let sizeUp = true;
+
+  // Fit preference modifier
+  if (fit === "loose") sizeUp = true;
+  if (fit === "slim") sizeUp = false;
+
+  // Body proportion check
+  if (bmi > 24 || height > 175) sizeUp = true;
+  if (bmi < 19 && height < 160) sizeUp = false;
+
+  // Confidence based on data density
+  let confidence = 78 + Math.random() * 14;
+  // Edge case: conflicting signals lower confidence
+  if (fit === "slim" && bmi > 26) confidence -= 20;
+
+  return { size: sizeUp ? nextSize(base) : base, confidence };
+}</div>
+    </div>
+    <div class="admin-section">
+      <h4>Sample Customer Profiles Used</h4>
+      <p>The prototype uses 5 sample customer profiles with varying heights (150&ndash;190 cm), weights (45&ndash;95 kg), and fit preferences (slim / regular / loose). Past order data includes 3 simulated orders with keep/return status. Brand comparison maps sizes across 6 brands (Zara, H&amp;M, Mango, COS, Massimo Dutti, Uniqlo) using a cross-reference table.</p>
+    </div>
+    <div class="admin-section">
+      <h4>Key Metrics This POC Targets</h4>
+      <table class="admin-table">
+        <thead><tr><th>Metric</th><th>Current</th><th>Target</th><th>Impact</th></tr></thead>
+        <tbody>
+          <tr><td>Online return rate</td><td>34%</td><td>22%</td><td>&euro;10.2M saved/year</td></tr>
+          <tr><td>Size-fit related returns</td><td>61% of returns</td><td>35% of returns</td><td>Major driver reduction</td></tr>
+          <tr><td>Conversion rate</td><td>1.8%</td><td>2.4%</td><td>+33% more purchases</td></tr>
+          <tr><td>NPS</td><td>22</td><td>30+</td><td>Higher customer satisfaction</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== POPULATE HEIGHT & WEIGHT DROPDOWNS =====
+(function() {
+  const hSel = document.getElementById('quizHeight');
+  const wSel = document.getElementById('quizWeight');
+  function cmToFeetIn(cm) {
+    const totalIn = Math.round(cm / 2.54);
+    const ft = Math.floor(totalIn / 12);
+    const inch = totalIn % 12;
+    return inch === 0 ? ft + "'" : ft + "'" + inch + '"';
+  }
+  for (let cm = 140; cm <= 200; cm++) {
+    const opt = document.createElement('option');
+    opt.value = cm;
+    opt.textContent = cm + ' cm / ' + cmToFeetIn(cm);
+    if (cm === 165) opt.selected = true;
+    hSel.appendChild(opt);
+  }
+  for (let kg = 40; kg <= 120; kg++) {
+    const opt = document.createElement('option');
+    opt.value = kg;
+    opt.textContent = kg + ' kg / ' + Math.round(kg * 2.20462) + ' lb';
+    if (kg === 60) opt.selected = true;
+    wSel.appendChild(opt);
+  }
+})();
+
+// ===== DATA & CONFIG =====
+const SIZES = ['XS', 'S', 'M', 'L', 'XL'];
+
+const BRAND_MAP = {
+  zara:    { XS: 'XS', S: 'S',  M: 'M', L: 'L',  XL: 'XL' },
+  hm:     { XS: 'S',  S: 'S',  M: 'M', L: 'L',  XL: 'XL' },
+  mango:  { XS: 'XS', S: 'S',  M: 'M', L: 'L',  XL: 'XL' },
+  cos:    { XS: 'XS', S: 'S',  M: 'M', L: 'L',  XL: 'XL' },
+  massimo:{ XS: 'XS', S: 'M',  M: 'M', L: 'L',  XL: 'XL' },
+  uniqlo: { XS: 'S',  S: 'M',  M: 'L', L: 'L',  XL: 'XL' },
+};
+
+const FIT_ADJUST = { tight: 1, perfect: 0, loose: -1 };
+
+function nextSize(s) { const i = SIZES.indexOf(s); return i < SIZES.length - 1 ? SIZES[i + 1] : s; }
+function prevSize(s) { const i = SIZES.indexOf(s); return i > 0 ? SIZES[i - 1] : s; }
+
+function recommendFromQuiz(height, weight, fit, usualSize) {
+  const h = parseInt(height) || 165;
+  const w = parseInt(weight) || 60;
+  const bmi = w / Math.pow(h / 100, 2);
+
+  let rec = usualSize || 'M';
+  let confidence = 82;
+  let notes = [];
+  let explanation = '';
+
+  // This hoodie runs slightly small
+  const blazerAdjust = true;
+
+  if (blazerAdjust) {
+    notes.push('This hoodie runs slightly small — cropped fit is shorter than standard');
+  }
+
+  // Fit preference
+  if (fit === 'loose') {
+    rec = nextSize(rec);
+    confidence += 4;
+    explanation = 'Based on your preference for a looser fit and this hoodie\'s cropped fit, we recommend sizing up.';
+  } else if (fit === 'slim') {
+    if (bmi > 24) {
+      confidence -= 8;
+      explanation = 'Your slim fit preference combined with your measurements suggests staying at your usual size, though this hoodie\'s cropped cut may feel snug.';
+    } else {
+      explanation = 'For a slim fit with this hoodie, your usual size should work well.';
+      confidence += 2;
+    }
+  } else {
+    rec = nextSize(rec);
+    confidence += 6;
+    explanation = 'Customers with a similar profile who ordered this hoodie most often kept size ' + rec + '.';
+  }
+
+  // Height/weight overrides
+  if (h >= 175 && bmi < 21) {
+    notes.push('For your height, the sleeve length in ' + rec + ' will be a better fit');
+    confidence += 3;
+  }
+  if (bmi > 26) {
+    rec = nextSize(rec);
+    confidence -= 5;
+    notes.push('Choose one size up for a more comfortable fit through the torso');
+  }
+
+  // Edge case: conflicting signals
+  if (fit === 'slim' && bmi > 26) {
+    confidence = Math.max(confidence - 15, 58);
+    notes = ['Fit may vary — we recommend trying two sizes. Free returns make it easy.'];
+    explanation = 'Your slim fit preference and measurements give mixed signals for this hoodie. We suggest ordering two adjacent sizes.';
+  }
+
+  confidence = Math.min(Math.max(confidence, 55), 95);
+
+  return { size: rec, confidence: Math.round(confidence), explanation, notes };
+}
+
+function recommendFromPastOrders(selectedOrders) {
+  const sizes = { S: 0, M: 0 };
+  let keptM = false;
+  let returnedS = false;
+
+  selectedOrders.forEach(o => {
+    if (o === '1') { sizes['M'] += 2; keptM = true; }
+    if (o === '2') { sizes['S'] += 1; }
+    if (o === '3') { sizes['S'] -= 1; returnedS = true; }
+  });
+
+  let rec = sizes['M'] >= sizes['S'] ? 'M' : 'S';
+  let confidence = 85;
+  let explanation = '';
+  let notes = ['This hoodie has a similar cut to the Cotton Relaxed Shirt you kept in size M'];
+
+  if (keptM && returnedS) {
+    rec = 'M';
+    confidence = 91;
+    explanation = 'Based on your order history, you kept an M and returned an S (too small). Size M is your best match for this hoodie.';
+  } else if (keptM) {
+    rec = 'M';
+    confidence = 88;
+    explanation = 'You kept similar items in size M. This hoodie has a comparable fit profile.';
+  } else {
+    rec = 'S';
+    confidence = 76;
+    explanation = 'Based on your limited order history, S appears to be your default — but consider M for oversized hoodies.';
+    notes = ['Consider ordering both S and M — free returns within 30 days'];
+  }
+
+  return { size: rec, confidence, explanation, notes };
+}
+
+function recommendFromBrandCompare(brand, size, fit) {
+  const mapped = BRAND_MAP[brand] ? BRAND_MAP[brand][size] : size;
+  let rec = mapped || 'M';
+  let confidence = 83;
+  let explanation = '';
+  let notes = [];
+
+  const adj = FIT_ADJUST[fit] || 0;
+  if (adj > 0) {
+    rec = nextSize(rec);
+    confidence += 2;
+    notes.push('Sized up because your ' + brand.charAt(0).toUpperCase() + brand.slice(1) + ' ' + size + ' was tight');
+    explanation = 'Your ' + size + ' at ' + brand.charAt(0).toUpperCase() + brand.slice(1) + ' was a bit tight. This hoodie has a cropped fit, so we recommend ' + rec + ' for comfort.';
+  } else if (adj < 0) {
+    confidence += 3;
+    notes.push('This hoodie runs slightly small, so staying at ' + rec + ' accounts for the looser fit at your current brand');
+    explanation = 'Your ' + size + ' at ' + brand.charAt(0).toUpperCase() + brand.slice(1) + ' was loose. This hoodie runs slightly small, so ' + rec + ' should give you the fit you\'re used to.';
+  } else {
+    rec = nextSize(mapped);
+    confidence += 5;
+    explanation = 'Your ' + size + ' at ' + brand.charAt(0).toUpperCase() + brand.slice(1) + ' maps to ' + rec + ' at RetailNova. This hoodie runs slightly small, so sizing up ensures the best fit.';
+    notes.push('RetailNova hoodies run about half a size smaller than ' + brand.charAt(0).toUpperCase() + brand.slice(1));
+  }
+
+  confidence = Math.min(Math.max(confidence, 60), 94);
+  return { size: rec, confidence: Math.round(confidence), explanation, notes };
+}
+
+// ===== DOM REFS =====
+const $ = (s, p) => (p || document).querySelector(s);
+const $$ = (s, p) => [...(p || document).querySelectorAll(s)];
+
+const modalOverlay = $('#modalOverlay');
+const modal = $('.modal');
+const stepDots = $$('.modal-step-dot', $('#stepDots'));
+
+const steps = {
+  step1: $('#step1'),
+  pastOrders: $('#stepPastOrders'),
+  quiz: $('#stepQuiz'),
+  compare: $('#stepCompare'),
+  loading: $('#stepLoading'),
+  result: $('#stepResult'),
+};
+
+let currentMethod = null;
+let selectedOrders = ['1'];
+let selectedFit = 'regular';
+
+// ===== HELPERS =====
+function showStep(name) {
+  Object.values(steps).forEach(s => s.classList.remove('active'));
+  steps[name].classList.add('active');
+  steps[name].classList.add('fade-in');
+
+  if (name === 'step1') updateDots(0);
+  else if (name === 'loading' || name === 'result') updateDots(2);
+  else updateDots(1);
+}
+
+function updateDots(activeIdx) {
+  stepDots.forEach((d, i) => {
+    d.classList.remove('active', 'done');
+    if (i < activeIdx) d.classList.add('done');
+    if (i === activeIdx) d.classList.add('active');
+  });
+}
+
+function openModal() {
+  modalOverlay.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  showStep('step1');
+  modal.scrollTop = 0;
+}
+
+function closeModal() {
+  modalOverlay.classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function showLoading(callback) {
+  showStep('loading');
+  setTimeout(callback, 1200 + Math.random() * 600);
+}
+
+function renderResult(result) {
+  const isHigh = result.confidence >= 75;
+  const confClass = isHigh ? 'high' : 'low';
+  const noteClass = isHigh ? 'info' : 'warn';
+  const noteIcon = isHigh
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+
+  const checkIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="20 6 9 17 4 12"/></svg>';
+  const alertIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+
+  let notesHtml = '';
+  if (result.notes && result.notes.length) {
+    notesHtml = result.notes.map(n =>
+      '<div class="fit-note ' + noteClass + '">' + noteIcon + ' ' + n + '</div>'
+    ).join('');
+  }
+
+  steps.result.innerHTML = `
+    <div class="result-container scale-in">
+      <div class="result-icon ${confClass}">
+        ${isHigh ? checkIcon : alertIcon}
+      </div>
+      <div class="result-size">${result.size}</div>
+      <div class="result-label">Recommended Size</div>
+
+      <div class="confidence-meter">
+        <div class="confidence-bar-bg">
+          <div class="confidence-bar-fill ${confClass} animate-bar" style="width:${result.confidence}%"></div>
+        </div>
+        <div class="confidence-text"><strong>${result.confidence}%</strong> confidence</div>
+      </div>
+
+      <div class="result-explanation">
+        <div class="icon-text">
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--rn-accent)" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>${result.explanation}</span>
+        </div>
+      </div>
+
+      ${notesHtml}
+
+      <div class="result-actions">
+        <button class="btn-primary" id="resultSelectSize">Select Size ${result.size}</button>
+        <button class="btn-outline" id="resultRetry">Try again</button>
+      </div>
+
+      <div class="result-disclaimer">
+        Recommendation based on past purchases, fit preferences, and similar customer behaviour. Individual results may vary. This is a simulated prototype for demonstration purposes.
+      </div>
+    </div>
+  `;
+
+  showStep('result');
+
+  // Highlight recommended size on product page
+  $$('.size-btn').forEach(b => b.classList.remove('recommended'));
+  const recBtn = $(`.size-btn[data-size="${result.size}"]`);
+  if (recBtn) recBtn.classList.add('recommended');
+
+  // Bind result buttons
+  $('#resultSelectSize').addEventListener('click', () => {
+    selectSize(result.size);
+    closeModal();
+  });
+  $('#resultRetry').addEventListener('click', () => {
+    showStep('step1');
+    modal.scrollTop = 0;
+  });
+}
+
+function selectSize(size) {
+  $$('.size-btn').forEach(b => {
+    b.classList.remove('active');
+    b.setAttribute('aria-checked', 'false');
+  });
+  const btn = $(`.size-btn[data-size="${size}"]`);
+  if (btn) {
+    btn.classList.add('active');
+    btn.setAttribute('aria-checked', 'true');
+  }
+}
+
+// ===== EVENT LISTENERS =====
+
+// Open/close modal
+$('#findSizeCta').addEventListener('click', openModal);
+$('#findSizeCta').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openModal(); } });
+$('#modalClose').addEventListener('click', closeModal);
+modalOverlay.addEventListener('click', e => { if (e.target === modalOverlay) closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+// Method selection
+$$('.method-card').forEach(card => {
+  function selectMethod() {
+    currentMethod = card.dataset.method;
+    if (currentMethod === 'past-orders') showStep('pastOrders');
+    else if (currentMethod === 'quiz') showStep('quiz');
+    else if (currentMethod === 'compare') showStep('compare');
+    modal.scrollTop = 0;
+  }
+  card.addEventListener('click', selectMethod);
+  card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectMethod(); } });
+});
+
+// Past orders selection
+$$('.past-order-card').forEach(card => {
+  card.addEventListener('click', () => {
+    card.classList.toggle('selected');
+    const id = card.dataset.order;
+    if (selectedOrders.includes(id)) selectedOrders = selectedOrders.filter(o => o !== id);
+    else selectedOrders.push(id);
+  });
+});
+
+$('#pastOrdersSubmit').addEventListener('click', () => {
+  showLoading(() => {
+    const result = recommendFromPastOrders(selectedOrders);
+    renderResult(result);
+  });
+});
+$('#pastOrdersBack').addEventListener('click', () => showStep('step1'));
+
+// Fit pills
+$$('.fit-pill').forEach(pill => {
+  function selectFit() {
+    $$('.fit-pill').forEach(p => { p.classList.remove('active'); p.setAttribute('aria-checked', 'false'); });
+    pill.classList.add('active');
+    pill.setAttribute('aria-checked', 'true');
+    selectedFit = pill.dataset.fit;
+  }
+  pill.addEventListener('click', selectFit);
+  pill.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectFit(); } });
+});
+
+// Quiz submit
+$('#quizSubmit').addEventListener('click', () => {
+  const height = $('#quizHeight').value;
+  const weight = $('#quizWeight').value;
+  const usualSize = $('#quizUsualSize').value;
+  showLoading(() => {
+    const result = recommendFromQuiz(height, weight, selectedFit, usualSize);
+    renderResult(result);
+  });
+});
+$('#quizBack').addEventListener('click', () => showStep('step1'));
+
+// Brand compare submit
+$('#compareSubmit').addEventListener('click', () => {
+  const brand = $('#compareBrand').value;
+  const size = $('#compareSize').value;
+  const fit = $('#compareFit').value;
+  showLoading(() => {
+    const result = recommendFromBrandCompare(brand, size, fit);
+    renderResult(result);
+  });
+});
+$('#compareBack').addEventListener('click', () => showStep('step1'));
+
+// Size buttons
+$$('.size-btn').forEach(btn => {
+  btn.addEventListener('click', () => selectSize(btn.dataset.size));
+});
+
+// Color swatches
+$$('.color-swatch').forEach(swatch => {
+  function pickColor() {
+    $$('.color-swatch').forEach(s => { s.classList.remove('active'); s.setAttribute('aria-checked', 'false'); });
+    swatch.classList.add('active');
+    swatch.setAttribute('aria-checked', 'true');
+    $('#colorName').textContent = swatch.dataset.color;
+  }
+  swatch.addEventListener('click', pickColor);
+  swatch.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickColor(); } });
+});
+
+// Gallery thumbs
+$$('.gallery-thumb').forEach(thumb => {
+  function pickThumb() {
+    $$('.gallery-thumb').forEach(t => t.classList.remove('active'));
+    thumb.classList.add('active');
+  }
+  thumb.addEventListener('click', pickThumb);
+  thumb.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickThumb(); } });
+});
+
+// Detail toggles
+$$('.detail-toggle').forEach(toggle => {
+  toggle.addEventListener('click', () => {
+    const target = $('#' + toggle.dataset.target);
+    const isOpen = toggle.classList.toggle('open');
+    target.classList.toggle('open');
+    toggle.setAttribute('aria-expanded', isOpen);
+  });
+});
+
+// Add to cart
+$('#addToCartBtn').addEventListener('click', () => {
+  const notification = $('#cartNotification');
+  notification.classList.add('show');
+  setTimeout(() => notification.classList.remove('show'), 2500);
+});
+
+// Admin panel
+$('#adminToggle').addEventListener('click', () => {
+  $('#adminPanel').classList.add('open');
+  document.body.style.overflow = 'hidden';
+});
+$('#adminClose').addEventListener('click', () => {
+  $('#adminPanel').classList.remove('open');
+  document.body.style.overflow = '';
+});
+
+// Device toggle
+let isPhoneMode = false;
+$('#deviceToggle').addEventListener('click', () => {
+  isPhoneMode = !isPhoneMode;
+  if (isPhoneMode) {
+    document.body.classList.add('phone-mode');
+    $('#phoneIframe').src = window.location.origin + window.location.pathname + '?embed=1';
+    $('#deviceLabel').textContent = 'Laptop View';
+    $('#deviceIcon').innerHTML = '<rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>';
+  } else {
+    document.body.classList.remove('phone-mode');
+    $('#phoneIframe').src = '';
+    $('#deviceLabel').textContent = 'Phone View';
+    $('#deviceIcon').innerHTML = '<rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>';
+  }
+});
+
+// Hide toggle buttons inside iframe
+if (window.location.search.includes('embed=1')) {
+  const embedStyle = document.createElement('style');
+  embedStyle.textContent = '.device-toggle, .admin-toggle { display: none !important; } .top-bar { padding-top: 38px; }';
+  document.head.appendChild(embedStyle);
+}
+</script>
+</body>
+</html>
